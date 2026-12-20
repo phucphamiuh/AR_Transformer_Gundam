@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Transformer Gundam — Cloud & Docker Console</title>
+<style>
+  :root {
+    --bg: #050d15;
+    --panel: #091724;
+    --panel-2: #0d2031;
+    --cyan: #20c8f6;
+    --cyan-soft: #78e1ff;
+    --muted: #7aa0b5;
+    --text: #e6f4fa;
+    --ok: #3ce69c;
+    --border: rgba(32, 200, 246, 0.28);
+  }
+  * { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
+  body { margin: 0; background: radial-gradient(circle at top right, #0a2236, var(--bg) 55%); color: var(--text); min-height: 100vh; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 28px; background: rgba(6, 17, 27, 0.92);
+    border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10;
+  }
+  .brand h1 { margin: 0; font-size: 20px; letter-spacing: 1.5px; color: var(--cyan-soft); }
+  .brand small { color: var(--muted); letter-spacing: 1px; font-size: 12px; }
+  .badges { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .badge {
+    padding: 6px 12px; border-radius: 4px; font-size: 12px; font-weight: 600;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--cyan-soft);
+    text-decoration: none;
+  }
+  .badge.ok { border-color: rgba(60, 230, 156, 0.5); color: var(--ok); }
+  .admin-bar { display: flex; gap: 8px; align-items: center; }
+  .admin-bar input { width: 190px; padding: 6px 10px; font-size: 12px; }
+  .admin-bar button { margin-top: 0; width: auto; padding: 6px 12px; font-size: 11px; white-space: nowrap; }
+  .badge.warn { border-color: rgba(251, 191, 36, 0.55); color: #fbbf24; }
+  main { max-width: 1380px; margin: 24px auto; padding: 0 24px 40px; display: grid; grid-template-columns: 1.35fr 1fr; gap: 20px; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 18px 20px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+  .card h2 {
+    margin: 0 0 14px; font-size: 15px; letter-spacing: 1.2px; color: var(--cyan);
+    text-transform: uppercase; border-bottom: 1px solid rgba(32, 200, 246, 0.18); padding-bottom: 8px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid rgba(122, 160, 181, 0.14); }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.8px; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .pill.on { background: rgba(60, 230, 156, 0.16); color: var(--ok); border: 1px solid rgba(60, 230, 156, 0.45); }
+  .pill.off { background: rgba(122, 160, 181, 0.14); color: var(--muted); }
+  .grid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.7px; }
+  input, select {
+    width: 100%; padding: 8px 10px; border-radius: 5px;
+    background: #06111b; border: 1px solid var(--border); color: var(--text); font-size: 13px;
+  }
+  button {
+    margin-top: 12px; width: 100%; padding: 10px 14px; border-radius: 5px; cursor: pointer;
+    background: #094a63; border: 1px solid var(--cyan); color: #fff; font-weight: 700;
+    letter-spacing: 0.8px; transition: background 0.15s;
+  }
+  button:hover { background: #0d6687; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid rgba(32, 200, 246, 0.18); padding-bottom: 8px; margin-bottom: 14px; }
+  .card-head h2 { margin: 0; border-bottom: none; padding-bottom: 0; }
+  .card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn-sm { margin-top: 0; width: auto; padding: 5px 10px; font-size: 11px; letter-spacing: 0.5px; }
+  .btn-warn { background: #593a06; border-color: #f59e0b; color: #fde68a; }
+  .btn-warn:hover { background: #784f0a; }
+  .btn-danger { background: #5a121b; border-color: #f43f5e; color: #fecdd3; }
+  .btn-danger:hover { background: #7f1d2a; }
+  .feed { max-height: 310px; overflow-y: auto; font-size: 12.5px; }
+  .feed-item { padding: 8px 10px; border-left: 3px solid var(--cyan); background: rgba(13, 32, 49, 0.55); margin-bottom: 8px; border-radius: 0 5px 5px 0; }
+  .feed-item small { color: var(--muted); display: block; margin-top: 2px; }
+  .toast { margin-top: 10px; font-size: 12px; color: var(--ok); min-height: 18px; }
+  .stack { display: flex; flex-direction: column; gap: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>TRANSFORMER GUNDAM // CLOUD CONSOLE</h1>
+    <small>DOCKER COMPOSE · FASTAPI · POSTGRESQL · REAL-TIME WEBSOCKET</small>
+  </div>
+  <div class="badges">
+    <span id="healthBadge" class="badge">CHECKING HEALTH...</span>
+    <span id="wsBadge" class="badge">WS: ADMIN KEY REQUIRED</span>
+    <a class="badge" href="/docs" target="_blank">SWAGGER API /DOCS</a>
+    <div class="admin-bar">
+      <input id="adminKey" type="password" placeholder="Admin key (GUNDAM_ADMIN_KEY)" autocomplete="off" onkeydown="if(event.key==='Enter')connectAdmin()" />
+      <button onclick="connectAdmin()">CONNECT ADMIN</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="stack">
+    <section class="card">
+      <div class="card-head">
+        <h2>Cloud Player Profiles (Live Sync)</h2>
+        <div class="card-actions">
+          <button class="btn-sm btn-warn" onclick="wipePlayers(true)">XÓA ACC THƯỜNG (GIỮ ADMIN)</button>
+          <button class="btn-sm btn-danger" onclick="wipePlayers(false)">XÓA TẤT CẢ ACC</button>
+        </div>
+      </div>
+      <div id="playersToast" class="toast" style="margin-top:0;margin-bottom:8px;"></div>
+      <table>
+        <thead>
+          <tr><th>Player ID</th><th>Commander</th><th>Credits</th><th>Crystals</th><th>F-Core</th><th>Ver</th><th>Status</th><th>Action</th></tr>
+        </thead>
+        <tbody id="playersBody"><tr><td colspan="8" style="color:var(--muted)">Loading players...</td></tr></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Online Rooms · PvP Arena (Max 2) &amp; Challenge Co-op (Max 4)</h2>
+      <table>
+        <thead>
+          <tr><th>Code</th><th>Mode</th><th>Stage</th><th>Slots</th><th>Members</th><th>Demo Action</th></tr>
+        </thead>
+        <tbody id="roomsBody"><tr><td colspan="6" style="color:var(--muted)">No active online rooms yet. Create one in Unity Battle / Deploy.</td></tr></tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Real-Time Transaction & Sync Feed</h2>
+      <div id="txFeed" class="feed"></div>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section class="card">
+      <h2>Push Real-Time Cloud Supply Drop</h2>
+      <div class="grid-form">
+        <div><label>Player ID</label><input id="giftPlayer" value="commander_01" /></div>
+        <div><label>Drop Note</label><input id="giftNote" value="Cloud Supply Drop" /></div>
+        <div><label>Credits (+)</label><input id="giftCredits" type="number" value="1000" min="0" /></div>
+        <div><label>Crystals (+)</label><input id="giftCrystals" type="number" value="100" min="0" /></div>
+        <div><label>F-Core (+)</label><input id="giftCores" type="number" value="4" min="0" /></div>
+        <div><label>Data Chips (+)</label><input id="giftChips" type="number" value="2" min="0" /></div>
+      </div>
+      <button onclick="sendGift()">SEND REAL-TIME CLOUD DROP</button>
+      <div id="giftToast" class="toast"></div>
+    </section>
+
+    <section class="card">
+      <h2>Create / Promote Admin Demo Account</h2>
+      <div class="grid-form">
+        <div><label>Username</label><input id="admUser" value="phucadmin" placeholder="e.g. phucadmin" /></div>
+        <div><label>Password (min 4 chars; blank keeps existing)</label><input id="admPass" type="password" placeholder="e.g. phucadmin2026" /></div>
+        <div style="grid-column: 1 / -1;"><label>Commander Name</label><input id="admCmd" value="Admin Phuc" /></div>
+      </div>
+      <button onclick="provisionAdmin()">CREATE / PROMOTE ADMIN &amp; UNLOCK ALL MAPS (CH-1..CH-6)</button>
+      <div id="admToast" class="toast"></div>
+    </section>
+
+    <section class="card">
+      <h2>Live Remote Config (No APK Rebuild)</h2>
+      <div class="grid-form">
+        <div style="grid-column: 1 / -1;"><label>Event Title</label><input id="cfgTitle" /></div>
+        <div style="grid-column: 1 / -1;"><label>Banner / Notice</label><input id="cfgBanner" /></div>
+        <div><label>Credit Reward Multiplier</label><input id="cfgMult" type="number" step="0.1" min="0.5" max="5.0" value="1.0" /></div>
+        <div><label>MOTD</label><input id="cfgMotd" /></div>
+      </div>
+      <button onclick="saveConfig()">PUSH LIVE CONFIG TO ALL CLIENTS</button>
+      <div id="cfgToast" class="toast"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+let adminKey = sessionStorage.getItem('gundam_admin_key') || '';
+let dashboardWs = null;
+let wsReconnectTimer = null;
+
+function apiFetch(url, options = {}) {
+  const headers = Object.assign({}, options.headers || {});
+  if (adminKey) headers['X-Admin-Key'] = adminKey;
+  return fetch(url, Object.assign({ cache: 'no-store' }, options, { headers }));
+}
+
+async function fetchJsonSafe(url, requireAdminKey = false) {
+  const res = requireAdminKey ? await apiFetch(url) : await fetch(url, { cache: 'no-store' });
+  if (!res.ok) {
+    const err = new Error(`${url} -> HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  return res.json();
+}
+
+function connectAdmin() {
+  const input = document.getElementById('adminKey');
+  const val = (input ? input.value : '').trim();
+  adminKey = val;
+  if (adminKey) {
+    sessionStorage.setItem('gundam_admin_key', adminKey);
+  } else {
+    sessionStorage.removeItem('gundam_admin_key');
+  }
+  if (wsReconnectTimer) {
+    clearTimeout(wsReconnectTimer);
+    wsReconnectTimer = null;
+  }
+  if (dashboardWs) {
+    try { dashboardWs.close(); } catch (_) {}
+    dashboardWs = null;
+  }
+  refreshAll();
+  connectWs();
+}
+
+async function refreshAll() {
+  const hb = document.getElementById('healthBadge');
+  const tbody = document.getElementById('playersBody');
+  const feed = document.getElementById('txFeed');
+  const badge = document.getElementById('wsBadge');
+
+  try {
+    const [h, c, r] = await Promise.all([
+      fetchJsonSafe('/health'),
+      fetchJsonSafe('/api/config'),
+      fetchJsonSafe('/api/rooms'),
+    ]);
+    hb.textContent = `API OK · DB ${(h.database || 'OK').toUpperCase()} · ONLINE ${h.onlinePlayers ?? 0}`;
+    hb.classList.add('ok');
+
+    const roomsBody = document.getElementById('roomsBody');
+    if (roomsBody) {
+      const rooms = Array.isArray(r.rooms) ? r.rooms : [];
+      if (!rooms.length) {
+        roomsBody.innerHTML = '<tr><td colspan="6" style="color:var(--muted)">No active online rooms yet. Open Battle &rarr; PvP Arena (1v1) or Challenge &rarr; Invite Co-op in Unity.</td></tr>';
+      } else {
+        roomsBody.innerHTML = rooms.map(rm => {
+          const names = (rm.members || []).map(m => `${m.commanderName} (${m.unitId})`).join(', ');
+          const full = rm.playerCount >= rm.maxPlayers;
+          return `<tr>
+            <td><code><b>${rm.code}</b></code></td>
+            <td>${rm.mode}</td>
+            <td>${rm.stageId}</td>
+            <td><span class="pill ${full ? 'off' : 'on'}">${rm.playerCount}/${rm.maxPlayers}</span></td>
+            <td style="font-size:12px">${names}</td>
+            <td>${full ? '<span style="color:var(--muted)">FULL</span>' : `<button style="padding:4px 8px;font-size:11px;margin:0;width:auto" onclick="simFriend('${rm.code}')">+ FRIEND</button>`}</td>
+          </tr>`;
+        }).join('');
+      }
+    }
+
+    if (c.config) {
+      const active = document.activeElement;
+      if (active !== document.getElementById('cfgTitle')) document.getElementById('cfgTitle').value = c.config.eventTitle || '';
+      if (active !== document.getElementById('cfgBanner')) document.getElementById('cfgBanner').value = c.config.eventBanner || '';
+      if (active !== document.getElementById('cfgMult')) document.getElementById('cfgMult').value = c.config.creditRewardMultiplier ?? 1.0;
+      if (active !== document.getElementById('cfgMotd')) document.getElementById('cfgMotd').value = c.config.motd || '';
+    }
+  } catch (err) {
+    hb.classList.remove('ok');
+    hb.textContent = 'RECONNECTING API...';
+    return;
+  }
+
+  if (!adminKey) {
+    tbody.innerHTML = '<tr><td colspan="8" style="color:var(--muted)">Nhập Admin Key (GUNDAM_ADMIN_KEY) ở góc trên phải rồi bấm <b>CONNECT ADMIN</b> để xem danh sách người chơi.</td></tr>';
+    feed.innerHTML = '<div style="color:var(--muted)">Cần kết nối Admin Key để xem lịch sử giao dịch.</div>';
+    if (badge) {
+      badge.classList.remove('ok');
+      badge.classList.add('warn');
+      badge.textContent = 'WS: ADMIN KEY REQUIRED';
+    }
+    return;
+  }
+
+  try {
+    const [p, t] = await Promise.all([
+      fetchJsonSafe('/api/players', true),
+      fetchJsonSafe('/api/transactions?limit=25', true),
+    ]);
+
+    const players = Array.isArray(p.players) ? p.players : [];
+    if (!players.length) {
+      tbody.innerHTML = '<tr><td colspan="8" style="color:var(--muted)">No synced players yet. Launch Unity or send a Cloud Drop to create one.</td></tr>';
+    } else {
+      tbody.innerHTML = players.map(u => `
+        <tr>
+          <td><code>${u.playerId}</code></td>
+          <td><b>${u.commanderName}</b></td>
+          <td>${Number(u.credits || 0).toLocaleString()}</td>
+          <td>${Number(u.crystals || 0).toLocaleString()}</td>
+          <td>${u.fCores ?? 0}</td>
+          <td>v${u.version ?? 1}</td>
+          <td><span class="pill ${u.online ? 'on' : 'off'}">${u.online ? 'LIVE' : 'IDLE'}</span></td>
+          <td><button class="btn-sm btn-danger" onclick="deletePlayer('${String(u.playerId).replace(/'/g, "\\'")}', '${String(u.commanderName || '').replace(/'/g, "\\'")}')">XÓA</button></td>
+        </tr>`).join('');
+      const input = document.getElementById('giftPlayer');
+      if (input.value === 'commander_01' && players[0]) input.value = players[0].playerId;
+    }
+
+    const txs = Array.isArray(t.transactions) ? t.transactions : [];
+    feed.innerHTML = txs.length
+      ? txs.map(x => `<div class="feed-item"><b>[${(x.type || 'SYNC').toUpperCase()}]</b> <code>${x.playerId}</code> — ${x.summary}<small>${new Date(x.createdAt).toLocaleString()}</small></div>`).join('')
+      : '<div style="color:var(--muted)">No transactions recorded yet.</div>';
+  } catch (err) {
+    const msg = err && err.status === 403
+      ? 'Sai Admin Key (HTTP 403) — kiểm tra biến GUNDAM_ADMIN_KEY trên Render.'
+      : `Không tải được dữ liệu Admin (${err.message}).`;
+    tbody.innerHTML = `<tr><td colspan="8" style="color:#fbbf24">${msg}</td></tr>`;
+    feed.innerHTML = `<div style="color:#fbbf24">${msg}</div>`;
+    if (badge && err && err.status === 403) {
+      badge.classList.remove('ok');
+      badge.classList.add('warn');
+      badge.textContent = 'ADMIN KEY INVALID (403)';
+    }
+  }
+}
+
+async function deletePlayer(playerId, commanderName) {
+  const toast = document.getElementById('playersToast');
+  if (!adminKey) {
+    toast.style.color = '#fbbf24';
+    toast.textContent = 'Nhập Admin Key ở góc trên phải rồi bấm CONNECT ADMIN trước.';
+    return;
+  }
+  const label = commanderName ? `${commanderName} (${playerId})` : playerId;
+  if (!confirm(`Xác nhận XÓA tài khoản ${label} khỏi Cloud Database?`)) return;
+  try {
+    const res = await apiFetch(`/api/admin/players/${encodeURIComponent(playerId)}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    toast.style.color = 'var(--ok)';
+    toast.textContent = `Đã xóa ${label} (profiles: ${data.deletedPlayers}, accounts: ${data.deletedAccounts}).`;
+    refreshAll();
+  } catch (err) {
+    toast.style.color = '#fbbf24';
+    toast.textContent = `Xóa thất bại: ${err.message}`;
+  }
+}
+
+async function wipePlayers(keepAdmins) {
+  const toast = document.getElementById('playersToast');
+  if (!adminKey) {
+    toast.style.color = '#fbbf24';
+    toast.textContent = 'Nhập Admin Key ở góc trên phải rồi bấm CONNECT ADMIN trước.';
+    return;
+  }
+  const msg = keepAdmins
+    ? 'Xác nhận XÓA toàn bộ tài khoản thường trên Cloud (chỉ giữ lại các acc Admin)?'
+    : 'CẢNH BÁO: Xác nhận XÓA SẠCH 100% tài khoản (kể cả Admin) trên Cloud Database?';
+  if (!confirm(msg)) return;
+  try {
+    const res = await apiFetch(`/api/admin/players?keep_admins=${keepAdmins ? 'true' : 'false'}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    toast.style.color = 'var(--ok)';
+    toast.textContent = keepAdmins
+      ? `Đã xóa ${data.deletedPlayers} profile & ${data.deletedAccounts} acc thường (đã giữ lại Admin).`
+      : `Đã xóa sạch ${data.deletedPlayers} profile & ${data.deletedAccounts} tài khoản khỏi Cloud.`;
+    refreshAll();
+  } catch (err) {
+    toast.style.color = '#fbbf24';
+    toast.textContent = `Xóa thất bại: ${err.message}`;
+  }
+}
+
+async function simFriend(code) {
+  const n = Math.floor(10 + Math.random() * 89);
+  const units = ['Unicorn', 'StrikeRouge', 'Extreme'];
+  const unit = units[n % units.length];
+  await fetch(`/api/rooms/${encodeURIComponent(code)}/join`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      playerId: `pilot_${n}`,
+      commanderName: `Pilot-${n}`,
+      unitId: unit,
+      level: 20 + (n % 12),
+      power: 2400 + n * 15
+    })
+  });
+  refreshAll();
+}
+
+async function sendGift() {
+  const pid = document.getElementById('giftPlayer').value.trim();
+  if (!pid) return;
+  const res = await apiFetch(`/api/player/${encodeURIComponent(pid)}/gift`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      credits: +document.getElementById('giftCredits').value || 0,
+      crystals: +document.getElementById('giftCrystals').value || 0,
+      fCores: +document.getElementById('giftCores').value || 0,
+      xpChips: +document.getElementById('giftChips').value || 0,
+      note: document.getElementById('giftNote').value || 'Cloud Supply Drop'
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  document.getElementById('giftToast').textContent = res.ok
+    ? `Sent (${data.detail}) -> ${pid} v${data.version}`
+    : `Failed (${res.status}: ${data.detail || 'Check Admin Key'})`;
+  refreshAll();
+}
+
+async function provisionAdmin() {
+  const toast = document.getElementById('admToast');
+  const username = (document.getElementById('admUser').value || '').trim();
+  const password = document.getElementById('admPass').value || '';
+  const commanderName = (document.getElementById('admCmd').value || '').trim();
+  if (!adminKey) { toast.style.color = '#fbbf24'; toast.textContent = 'Nhập Admin Key ở góc trên phải rồi bấm CONNECT ADMIN trước.'; return; }
+  if (!username) { toast.style.color = '#fbbf24'; toast.textContent = 'Nhập Username trước.'; return; }
+  toast.style.color = 'var(--cyan-soft)';
+  toast.textContent = 'Đang khởi tạo / cấp quyền Admin & mở toàn bộ map CH-1..CH-6...';
+  const res = await apiFetch('/api/admin/provision-account', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password, commanderName, unlockAll: true }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    toast.style.color = '#f87171';
+    toast.textContent = `Lỗi HTTP ${res.status}: ${data.detail || 'Kiểm tra lại Admin Key hoặc mật khẩu (>= 4 ký tự)'}`;
+    return;
+  }
+  toast.style.color = 'var(--ok)';
+  toast.textContent = `✓ Đã ${data.created ? 'TẠO MỚI' : 'NÂNG QUYỀN'} tài khoản Admin "${data.username}" & mở toàn bộ 3 Gundam + Map CH-1..CH-6!`;
+  refreshAll();
+}
+
+async function saveConfig() {
+  const res = await apiFetch('/api/config', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      eventTitle: document.getElementById('cfgTitle').value,
+      eventBanner: document.getElementById('cfgBanner').value,
+      creditRewardMultiplier: +document.getElementById('cfgMult').value || 1.0,
+      maintenanceMode: false,
+      motd: document.getElementById('cfgMotd').value
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  document.getElementById('cfgToast').textContent = res.ok
+    ? 'Live config pushed to all connected clients!'
+    : `Update failed (${res.status}: ${data.detail || 'Check Admin Key'})`;
+  refreshAll();
+}
+
+function connectWs() {
+  const badge = document.getElementById('wsBadge');
+  if (!adminKey) {
+    if (badge) {
+      badge.classList.remove('ok');
+      badge.classList.add('warn');
+      badge.textContent = 'WS: ADMIN KEY REQUIRED';
+    }
+    return;
+  }
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const ws = new WebSocket(`${proto}://${location.host}/ws/dashboard`, ['gundam-admin', adminKey]);
+  dashboardWs = ws;
+  ws.onopen = () => {
+    badge.classList.remove('warn');
+    badge.classList.add('ok');
+    badge.textContent = 'WS: REAL-TIME LIVE';
+    refreshAll();
+  };
+  ws.onmessage = () => refreshAll();
+  ws.onclose = (ev) => {
+    if (dashboardWs !== ws) return;
+    badge.classList.remove('ok');
+    if (ev.code === 1008) {
+      badge.classList.add('warn');
+      badge.textContent = 'WS: INVALID ADMIN KEY';
+      return;
+    }
+    badge.textContent = 'WS: RECONNECTING...';
+    wsReconnectTimer = setTimeout(connectWs, 2500);
+  };
+}
+
+if (adminKey) {
+  const input = document.getElementById('adminKey');
+  if (input) input.value = adminKey;
+}
+refreshAll();
+setInterval(refreshAll, 3000);
+connectWs();
+</script>
+</body>
+</html>
